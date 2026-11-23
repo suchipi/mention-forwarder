@@ -10,9 +10,6 @@ import { createTriggerMatcher } from "../trigger.ts";
 
 type Actor = EntityWebhookPayloadWithCommentData["actor"];
 
-/** Beyond this many remembered conversations the oldest are forgotten. */
-const CONVERSATION_CAPACITY = 2048;
-
 function actorName(actor: Actor): string {
   if (actor === null || actor === undefined) return "";
   return "name" in actor ? actor.name : actor.service;
@@ -33,18 +30,6 @@ export function createLinearMiddleware(
       ? undefined
       : new LinearClient({ apiKey: settings.apiKey, ...(settings.apiUrl === undefined ? {} : { apiUrl: settings.apiUrl }) });
   const emoji = reactionEmoji.replace(/^:|:$/g, "");
-
-  // A conversation covers a whole issue, so a later mention can arrive in a different thread on it.
-  const startedUnder = new Map<string, string>();
-
-  function rememberStart(conversationKey: string, commentId: string): void {
-    if (startedUnder.has(conversationKey)) return;
-    startedUnder.set(conversationKey, commentId);
-    if (startedUnder.size > CONVERSATION_CAPACITY) {
-      const oldest = startedUnder.keys().next();
-      if (!oldest.done) startedUnder.delete(oldest.value);
-    }
-  }
 
   async function postReply(target: { issueId: string; parentId?: string }, body: string): Promise<void> {
     if (linear === undefined) {
@@ -96,7 +81,7 @@ export function createLinearMiddleware(
         postReply: (body) =>
           issueId === undefined
             ? Promise.reject(new Error("comment has no issue to reply on"))
-            : postReply({ issueId, parentId: startedUnder.get(conversationKey) ?? threadRoot }, body),
+            : postReply({ issueId, parentId: threadRoot }, body),
       },
       // Replies go out as LINEAR_API_KEY's own user, which the webhook reports like any other actor,
       // so our own comments are skipped through `ignoreAuthors` or not at all.
@@ -104,7 +89,6 @@ export function createLinearMiddleware(
     );
 
     if (!accepted) return;
-    rememberStart(conversationKey, threadRoot);
     void react({ commentId: comment.id });
   });
 

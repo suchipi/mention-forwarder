@@ -211,20 +211,20 @@ test("a mention is answered under the comment that made it", async () => {
   });
 });
 
-test("a later mention elsewhere on the issue is answered in the thread the conversation started in", async () => {
+test("a later mention elsewhere on the issue is answered where it was written", async () => {
   mutations = [];
   await comment({ id: "comment-b", issueId: "issue-one", body: "@my-bot one more thing" });
 
   const reply = await nextReply();
   assert.equal(
     reply.input.parentId,
-    "comment-a",
-    "the conversation started under comment-a, so its answers stay there rather than opening a thread under comment-b",
+    "comment-b",
+    "an answer belongs under the comment that asked for it, not under an earlier one on the same issue",
   );
   assert.equal(reply.input.body, `${PREFIX}on it: one more thing`);
 });
 
-test("a mention written as a threaded reply starts the conversation under that thread's root", async () => {
+test("a mention written as a threaded reply is answered under that thread's root", async () => {
   mutations = [];
   await comment({ id: "comment-d", issueId: "issue-two", body: "@my-bot and this", parentId: "comment-c" });
 
